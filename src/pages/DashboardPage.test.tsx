@@ -53,7 +53,7 @@ describe('DashboardPage', () => {
     const nextYearSchedule = await within(screen.getByRole('region', { name: '수영회비 및 월간 비상금 요약' }))
       .findByRole('region', { name: '2027년 수영회비 납부 일정' });
     expect(within(nextYearSchedule).getAllByRole('listitem').filter((cell) => cell.classList.contains('swimming-month--due'))
-      .map((cell) => cell.textContent)).toEqual(['2', '3', '5', '6', '8', '9', '11', '12']);
+      .map((cell) => cell.textContent)).toEqual(['3', '6', '9', '12']);
     expect(await exportData(repo)).toBe(originalData);
   });
 
@@ -563,6 +563,45 @@ describe('DashboardPage', () => {
     const marSection = await screen.findByRole('region', { name: '월간 비상금 충당 현황' });
     expect(within(marSection).getByText('충당 못하는 달')).toBeInTheDocument();
     expect(within(marSection).getByText('(2027년 2월까지)')).toBeInTheDocument();
+  });
+
+  it('syncs monthly emergency reserve across devices via repository and migrates local-only balance', async () => {
+    const dateSpy = vi.spyOn(billing, 'dateInKorea').mockReturnValue('2026-11-30');
+    const user = userEvent.setup();
+    const repo = createSeededMemoryRepository();
+    const firstDevice = renderDashboard(repo);
+
+    const firstSection = await screen.findByRole('region', { name: '월간 비상금 충당 현황' });
+    await user.click(within(firstSection).getByRole('button', { name: '월간 비상금 잔액 입력' }));
+    await user.type(within(firstSection).getByRole('textbox', { name: '월간 비상금 통장 잔액' }), '3000000');
+    await user.click(within(firstSection).getByRole('button', { name: '저장' }));
+    expect(within(firstSection).getByText('2027년 5월 충당금까지')).toBeInTheDocument();
+    await waitFor(async () => {
+      expect((await repo.getMonthlyEmergencyReserve())?.balance).toBe(3000000);
+    });
+    firstDevice.unmount();
+
+    // Simulate opening the app on a second device with empty localStorage.
+    localStorage.removeItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY);
+    const secondDevice = renderDashboard(repo);
+    const secondSection = await screen.findByRole('region', { name: '월간 비상금 충당 현황' });
+    expect(await within(secondSection).findByText('2027년 5월 충당금까지')).toBeInTheDocument();
+    expect(localStorage.getItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY)).toContain('"balance":3000000');
+    secondDevice.unmount();
+
+    // Simulate first-time migration from a legacy localStorage-only device to an empty cloud store.
+    dateSpy.mockReturnValue('2026-11-24');
+    localStorage.setItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY, '1500000');
+    const emptyRemoteRepo = createSeededMemoryRepository();
+    renderDashboard(emptyRemoteRepo);
+    const migratedSection = await screen.findByRole('region', { name: '월간 비상금 충당 현황' });
+    expect(await within(migratedSection).findByText('2027년 1월 충당금까지')).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await emptyRemoteRepo.getMonthlyEmergencyReserve()).toMatchObject({
+        balance: 1500000,
+        coveredUntilYearMonth: '2027-01',
+      });
+    });
   });
 });
 

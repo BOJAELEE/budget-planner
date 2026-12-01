@@ -2,6 +2,7 @@ import { MONTHLY_EMERGENCY_AMOUNT } from './calc';
 import { dateInKorea, formatYearMonth, shiftYearMonth } from './billing';
 
 export const MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY = 'budgetPlanner.monthlyEmergencyReserveBalance';
+export const MONTHLY_EMERGENCY_RESERVE_ROW_KEY = '0000-01';
 export const MONTHLY_EMERGENCY_TRANSFER_CUTOFF_DAY = 28;
 
 export type EmergencyReserveCoverage = {
@@ -15,6 +16,7 @@ export type MonthlyEmergencyReserveRecord = {
   balance: number;
   updatedOn: string;
   coveredUntilYearMonth: string | null;
+  updatedAt?: string;
 };
 
 export type EmergencyReserveMonthStatus = {
@@ -60,16 +62,19 @@ function isYearMonth(value: unknown): value is string {
 }
 
 /**
- * Loads the anchored monthly emergency reserve record from localStorage,
- * migrating legacy plain-number entries transparently.
+ * Parses either a JSON reserve record or a legacy plain-number string.
  */
-export function loadMonthlyEmergencyReserveRecord(date: Date = new Date()): MonthlyEmergencyReserveRecord | null {
-  try {
-    const raw = localStorage.getItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY);
-    if (raw === null || raw.trim() === '') return null;
+export function parseMonthlyEmergencyReserveRecord(
+  raw: string | null | undefined,
+  date: Date = new Date(),
+): MonthlyEmergencyReserveRecord | null {
+  if (raw === null || raw === undefined) return null;
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
 
-    if (raw.trim().startsWith('{')) {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
+  try {
+    if (trimmed.startsWith('{')) {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
       if (typeof parsed.balance !== 'number' || !Number.isFinite(parsed.balance) || parsed.balance < 0) {
         return null;
       }
@@ -84,15 +89,17 @@ export function loadMonthlyEmergencyReserveRecord(date: Date = new Date()): Mont
         typeof parsed.updatedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.updatedOn)
           ? parsed.updatedOn
           : dateInKorea(date);
+      const updatedAt =
+        typeof parsed.updatedAt === 'string' && !Number.isNaN(Date.parse(parsed.updatedAt))
+          ? parsed.updatedAt
+          : undefined;
 
-      return {
-        balance,
-        updatedOn,
-        coveredUntilYearMonth,
-      };
+      return updatedAt !== undefined
+        ? { balance, updatedOn, coveredUntilYearMonth, updatedAt }
+        : { balance, updatedOn, coveredUntilYearMonth };
     }
 
-    const legacyBalance = Number(raw);
+    const legacyBalance = Number(trimmed);
     if (!Number.isFinite(legacyBalance) || legacyBalance < 0) return null;
     const normalized = Math.round(legacyBalance);
     return {
@@ -100,6 +107,47 @@ export function loadMonthlyEmergencyReserveRecord(date: Date = new Date()): Mont
       updatedOn: dateInKorea(date),
       coveredUntilYearMonth: calculateEmergencyReserveCoverage(normalized, date).coveredUntilYearMonth,
     };
+  } catch {
+    return null;
+  }
+}
+
+export function serializeMonthlyEmergencyReserveRecord(record: MonthlyEmergencyReserveRecord): string {
+  return JSON.stringify(record);
+}
+
+export function buildMonthlyEmergencyReserveRecord(
+  amount: number,
+  date: Date = new Date(),
+): MonthlyEmergencyReserveRecord {
+  const normalized = Math.max(0, Math.round(Number.isFinite(amount) ? amount : 0));
+  const updatedOn = dateInKorea(date);
+  const coverage = calculateEmergencyReserveCoverage(normalized, date);
+  return {
+    balance: normalized,
+    updatedOn,
+    coveredUntilYearMonth: coverage.coveredUntilYearMonth,
+    updatedAt: date.toISOString(),
+  };
+}
+
+export function cacheMonthlyEmergencyReserveRecord(record: MonthlyEmergencyReserveRecord): boolean {
+  try {
+    localStorage.setItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY, serializeMonthlyEmergencyReserveRecord(record));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Loads the anchored monthly emergency reserve record from localStorage,
+ * migrating legacy plain-number entries transparently.
+ */
+export function loadMonthlyEmergencyReserveRecord(date: Date = new Date()): MonthlyEmergencyReserveRecord | null {
+  try {
+    const raw = localStorage.getItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY);
+    return parseMonthlyEmergencyReserveRecord(raw, date);
   } catch {
     return null;
   }
@@ -113,20 +161,30 @@ export function saveMonthlyEmergencyReserveRecord(
   amount: number,
   date: Date = new Date(),
 ): MonthlyEmergencyReserveRecord | null {
-  try {
-    const normalized = Math.max(0, Math.round(Number.isFinite(amount) ? amount : 0));
-    const updatedOn = dateInKorea(date);
-    const coverage = calculateEmergencyReserveCoverage(normalized, date);
-    const record: MonthlyEmergencyReserveRecord = {
-      balance: normalized,
-      updatedOn,
-      coveredUntilYearMonth: coverage.coveredUntilYearMonth,
-    };
-    localStorage.setItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY, JSON.stringify(record));
-    return record;
-  } catch {
-    return null;
+  const record = buildMonthlyEmergencyReserveRecord(amount, date);
+  return cacheMonthlyEmergencyReserveRecord(record) ? record : null;
+}
+
+function effectiveTimestampMs(record: MonthlyEmergencyReserveRecord): number {
+  const iso = record.updatedAt ?? `${record.updatedOn}T00:00:00.000Z`;
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/**
+ * Resolves between local cache and remote record by recency, flagging local-only or newer local records for upload.
+ */
+export function pickNewerReserveRecord(
+  local: MonthlyEmergencyReserveRecord | null,
+  remote: MonthlyEmergencyReserveRecord | null,
+): { record: MonthlyEmergencyReserveRecord | null; shouldPushLocal: boolean } {
+  if (!local && !remote) return { record: null, shouldPushLocal: false };
+  if (local && !remote) return { record: local, shouldPushLocal: true };
+  if (!local && remote) return { record: remote, shouldPushLocal: false };
+  if (local && remote && effectiveTimestampMs(local) > effectiveTimestampMs(remote)) {
+    return { record: local, shouldPushLocal: true };
   }
+  return { record: remote, shouldPushLocal: false };
 }
 
 /**

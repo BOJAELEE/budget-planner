@@ -4,6 +4,7 @@ import { SEED_FIXED_COSTS, SEED_INCOME_TEMPLATES } from './seedData';
 import { billingMonthFor, previousYearMonth } from '../lib/billing';
 import { defaultIncomeAmount } from '../lib/incomeDefaults';
 import { validateMonthlyMemo } from '../lib/monthlyMemo';
+import type { MonthlyEmergencyReserveRecord } from '../lib/monthlyEmergencyReserve';
 
 const uid = () =>
   (globalThis.crypto?.randomUUID?.() ?? `id_${Math.random().toString(36).slice(2)}`);
@@ -16,6 +17,7 @@ export class MemoryRepository implements Repository {
   private extras: ExtraSpending[] = [];
   private monthlyAccountBalances: MonthlyAccountBalance[] = [];
   private monthlyMemos = new Map<string, string>();
+  private monthlyEmergencyReserve: MonthlyEmergencyReserveRecord | null = null;
 
   async getMonthlyMemo(yearMonth: string) {
     validateMonthlyMemo({ yearMonth, content: '' });
@@ -31,6 +33,13 @@ export class MemoryRepository implements Repository {
   }
   async deleteAllMonthlyMemos() {
     this.monthlyMemos.clear();
+  }
+
+  async getMonthlyEmergencyReserve() {
+    return this.monthlyEmergencyReserve ? { ...this.monthlyEmergencyReserve } : null;
+  }
+  async setMonthlyEmergencyReserve(record: MonthlyEmergencyReserveRecord) {
+    this.monthlyEmergencyReserve = { ...record };
   }
 
   async listFixedCosts(yearMonth: string) {

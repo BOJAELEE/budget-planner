@@ -18,6 +18,22 @@ describe('MemoryRepository', () => {
     expect(await repo.listMonthlyMemos()).toEqual([]);
   });
 
+  it('stores and retrieves the synced monthly emergency reserve separately from monthly memos', async () => {
+    const repo = createSeededMemoryRepository();
+    expect(await repo.getMonthlyEmergencyReserve()).toBeNull();
+
+    const reserve = {
+      balance: 3_000_000,
+      updatedOn: '2026-11-30',
+      coveredUntilYearMonth: '2027-05',
+      updatedAt: '2026-11-30T04:00:00.000Z',
+    };
+    await repo.setMonthlyEmergencyReserve(reserve);
+    await repo.deleteAllMonthlyMemos();
+
+    expect(await repo.getMonthlyEmergencyReserve()).toEqual(reserve);
+  });
+
   it('시드 고정비 39개 로드', async () => {
     const repo = createSeededMemoryRepository();
     expect(await repo.listFixedCosts('2026-07')).toHaveLength(39);

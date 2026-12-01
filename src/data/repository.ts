@@ -1,4 +1,5 @@
 import type { FixedCost, Income, IncomeTemplate, MonthlyCardActual, ExtraSpending, CardMethod, AccountName, MonthlyAccountBalance, MonthlyMemo } from '../types';
+import type { MonthlyEmergencyReserveRecord } from '../lib/monthlyEmergencyReserve';
 
 export type ExtraSpendingInput = { card: CardMethod; name: string; amount: number; spentOn: string };
 export type ExtraSpendingPatch = Partial<{ card: CardMethod; name: string; amount: number; spentOn: string; isSettled: boolean }>;
@@ -10,6 +11,9 @@ export interface Repository {
   setMonthlyMemo(yearMonth: string, content: string): Promise<void>;
   listMonthlyMemos(): Promise<MonthlyMemo[]>;
   deleteAllMonthlyMemos(): Promise<void>;
+
+  getMonthlyEmergencyReserve(): Promise<MonthlyEmergencyReserveRecord | null>;
+  setMonthlyEmergencyReserve(record: MonthlyEmergencyReserveRecord): Promise<void>;
 
   listFixedCosts(yearMonth: string): Promise<FixedCost[]>;
   listAllFixedCosts(): Promise<FixedCost[]>;

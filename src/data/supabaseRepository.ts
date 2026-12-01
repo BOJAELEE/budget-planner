@@ -4,6 +4,12 @@ import { getSupabase } from '../lib/supabase';
 import { billingMonthFor } from '../lib/billing';
 import { defaultIncomeAmount } from '../lib/incomeDefaults';
 import { validateMonthlyMemo } from '../lib/monthlyMemo';
+import {
+  MONTHLY_EMERGENCY_RESERVE_ROW_KEY,
+  parseMonthlyEmergencyReserveRecord,
+  serializeMonthlyEmergencyReserveRecord,
+  type MonthlyEmergencyReserveRecord,
+} from '../lib/monthlyEmergencyReserve';
 
 // DB(snake_case) ↔ 도메인(camelCase) 매핑
 const toFixed = (r: any): FixedCost => ({
@@ -50,10 +56,26 @@ export class SupabaseRepository implements Repository {
   async listMonthlyMemos() {
     const { data, error } = await this.db.from('monthly_memos').select('year_month, content').order('year_month');
     if (error) throw error;
-    return (data ?? []).map((row) => validateMonthlyMemo({ yearMonth: row.year_month, content: row.content }));
+    return (data ?? [])
+      .filter((row) => row.year_month !== MONTHLY_EMERGENCY_RESERVE_ROW_KEY)
+      .map((row) => validateMonthlyMemo({ yearMonth: row.year_month, content: row.content }));
   }
   async deleteAllMonthlyMemos() {
-    const { error } = await this.db.from('monthly_memos').delete().not('year_month', 'is', null);
+    const { error } = await this.db.from('monthly_memos').delete().neq('year_month', MONTHLY_EMERGENCY_RESERVE_ROW_KEY);
+    if (error) throw error;
+  }
+
+  async getMonthlyEmergencyReserve() {
+    const { data, error } = await this.db.from('monthly_memos')
+      .select('content').eq('year_month', MONTHLY_EMERGENCY_RESERVE_ROW_KEY).maybeSingle();
+    if (error) throw error;
+    return data ? parseMonthlyEmergencyReserveRecord(data.content) : null;
+  }
+  async setMonthlyEmergencyReserve(record: MonthlyEmergencyReserveRecord) {
+    const content = serializeMonthlyEmergencyReserveRecord(record);
+    const { error } = await this.db.from('monthly_memos')
+      .upsert({ year_month: MONTHLY_EMERGENCY_RESERVE_ROW_KEY, content }, { onConflict: 'year_month' })
+      .select('year_month').single();
     if (error) throw error;
   }
 

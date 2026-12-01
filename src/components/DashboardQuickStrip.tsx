@@ -1,20 +1,74 @@
-import { useState } from 'react';
-import { dateInKorea } from '../lib/billing';
+import { useEffect, useRef, useState } from 'react';
+import { useRepository } from '../data/RepositoryContext';
 import { formatKRW, parseAmount } from '../lib/format';
 import {
-  calculateEmergencyReserveCoverage,
+  buildMonthlyEmergencyReserveRecord,
+  cacheMonthlyEmergencyReserveRecord,
   emergencyReserveStatusForMonth,
   loadMonthlyEmergencyReserveRecord,
-  saveMonthlyEmergencyReserveRecord,
+  pickNewerReserveRecord,
   type MonthlyEmergencyReserveRecord,
 } from '../lib/monthlyEmergencyReserve';
 import { isSwimmingPaymentMonth } from '../lib/swimmingSchedule';
 
 export function DashboardQuickStrip({ yearMonth }: { yearMonth: string }) {
+  const repo = useRepository();
   const [record, setRecord] = useState<MonthlyEmergencyReserveRecord | null>(() => loadMonthlyEmergencyReserveRecord());
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const isSavingRef = useRef(false);
+  const isMountedRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    let cancelled = false;
+    let syncInFlight = false;
+
+    const syncWithRemote = async () => {
+      if (cancelled || syncInFlight || isSavingRef.current) return;
+      syncInFlight = true;
+      try {
+        const remote = await repo.getMonthlyEmergencyReserve();
+        if (cancelled || isSavingRef.current) return;
+        const local = loadMonthlyEmergencyReserveRecord();
+        const { record: next, shouldPushLocal } = pickNewerReserveRecord(local, remote);
+        if (next) {
+          setRecord(next);
+          cacheMonthlyEmergencyReserveRecord(next);
+          if (shouldPushLocal) {
+            await repo.setMonthlyEmergencyReserve(next);
+          }
+        }
+        if (!cancelled) setSyncError(null);
+      } catch {
+        // Keep locally cached value visible when offline or unreachable.
+      } finally {
+        syncInFlight = false;
+      }
+    };
+
+    void syncWithRemote();
+
+    const handleFocus = () => {
+      void syncWithRemote();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncWithRemote();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      isMountedRef.current = false;
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [repo]);
 
   const isDue = isSwimmingPaymentMonth(yearMonth);
   const year = yearMonth.slice(0, 4);
@@ -29,22 +83,23 @@ export function DashboardQuickStrip({ yearMonth }: { yearMonth: string }) {
     setEditing(true);
   };
 
-  const handleSave = () => {
-    const nextAmount = parseAmount(draftText);
-    const saved = saveMonthlyEmergencyReserveRecord(nextAmount);
-    if (saved) {
-      setRecord(saved);
-      setSaveFailed(false);
-    } else {
-      const coverage = calculateEmergencyReserveCoverage(nextAmount);
-      setRecord({
-        balance: Math.max(0, Math.round(nextAmount)),
-        updatedOn: dateInKorea(),
-        coveredUntilYearMonth: coverage.coveredUntilYearMonth,
-      });
-      setSaveFailed(true);
-    }
+  const handleSave = async () => {
+    const nextRecord = buildMonthlyEmergencyReserveRecord(parseAmount(draftText));
+    setRecord(nextRecord);
+    setSaveFailed(!cacheMonthlyEmergencyReserveRecord(nextRecord));
+    setSyncError(null);
     setEditing(false);
+
+    isSavingRef.current = true;
+    try {
+      await repo.setMonthlyEmergencyReserve(nextRecord);
+    } catch {
+      if (isMountedRef.current) {
+        setSyncError('클라우드 동기화에 실패했습니다. 네트워크 확인 후 다시 저장해 주세요.');
+      }
+    } finally {
+      isSavingRef.current = false;
+    }
   };
 
   return (
@@ -127,7 +182,7 @@ export function DashboardQuickStrip({ yearMonth }: { yearMonth: string }) {
             className="space-y-2 rounded-xl border border-[#e4e4e7] bg-[#fafafa] p-2.5"
             onSubmit={(event) => {
               event.preventDefault();
-              handleSave();
+              void handleSave();
             }}
           >
             <div className="flex items-center gap-2">
@@ -158,6 +213,7 @@ export function DashboardQuickStrip({ yearMonth }: { yearMonth: string }) {
           </form>
         )}
 
+        {syncError && <p role="alert" className="text-xs text-neg">{syncError}</p>}
         {saveFailed && <p role="status" className="text-xs text-gray-600">브라우저에 저장하지 못했습니다.</p>}
       </div>
     </section>

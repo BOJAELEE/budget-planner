@@ -4,6 +4,8 @@ import {
   calculateEmergencyReserveCoverage,
   emergencyReserveStatusForMonth,
   loadMonthlyEmergencyReserveRecord,
+  parseMonthlyEmergencyReserveRecord,
+  pickNewerReserveRecord,
   saveMonthlyEmergencyReserveRecord,
 } from './monthlyEmergencyReserve';
 
@@ -56,13 +58,14 @@ describe('monthly emergency reserve record persistence & month status', () => {
     vi.restoreAllMocks();
   });
 
-  it('saves and loads anchored record so passing days do not shift coverage forward', () => {
+  it('saves and loads anchored record with updatedAt so passing days do not shift coverage forward', () => {
     const nov24 = new Date('2026-11-24T12:00:00+09:00');
     const saved = saveMonthlyEmergencyReserveRecord(1_500_000, nov24);
     expect(saved).toEqual({
       balance: 1_500_000,
       updatedOn: '2026-11-24',
       coveredUntilYearMonth: '2027-01',
+      updatedAt: nov24.toISOString(),
     });
 
     const feb01 = new Date('2027-02-01T12:00:00+09:00');
@@ -70,10 +73,11 @@ describe('monthly emergency reserve record persistence & month status', () => {
       balance: 1_500_000,
       updatedOn: '2026-11-24',
       coveredUntilYearMonth: '2027-01',
+      updatedAt: nov24.toISOString(),
     });
   });
 
-  it('migrates legacy numeric localStorage strings and returns null on invalid values', () => {
+  it('migrates legacy numeric localStorage strings and rejects invalid values', () => {
     localStorage.setItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY, '1000000');
     const nov24 = new Date('2026-11-24T12:00:00+09:00');
     expect(loadMonthlyEmergencyReserveRecord(nov24)).toEqual({
@@ -84,6 +88,28 @@ describe('monthly emergency reserve record persistence & month status', () => {
 
     localStorage.setItem(MONTHLY_EMERGENCY_RESERVE_BALANCE_KEY, 'not-a-number');
     expect(loadMonthlyEmergencyReserveRecord(nov24)).toBeNull();
+    expect(parseMonthlyEmergencyReserveRecord('{"balance":-1}', nov24)).toBeNull();
+  });
+
+  it('picks the newer record between local cache and remote sync', () => {
+    const older = {
+      balance: 1_000_000,
+      updatedOn: '2026-11-24',
+      coveredUntilYearMonth: '2026-12',
+      updatedAt: '2026-11-24T03:00:00.000Z',
+    };
+    const newer = {
+      balance: 3_000_000,
+      updatedOn: '2026-11-30',
+      coveredUntilYearMonth: '2027-05',
+      updatedAt: '2026-11-30T04:00:00.000Z',
+    };
+
+    expect(pickNewerReserveRecord(null, null)).toEqual({ record: null, shouldPushLocal: false });
+    expect(pickNewerReserveRecord(older, null)).toEqual({ record: older, shouldPushLocal: true });
+    expect(pickNewerReserveRecord(null, newer)).toEqual({ record: newer, shouldPushLocal: false });
+    expect(pickNewerReserveRecord(newer, older)).toEqual({ record: newer, shouldPushLocal: true });
+    expect(pickNewerReserveRecord(older, newer)).toEqual({ record: newer, shouldPushLocal: false });
   });
 
   it('reports 충당 못하는 달 when viewed month exceeds coveredUntilYearMonth or coverage is null', () => {

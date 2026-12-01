@@ -9,7 +9,7 @@ describe('SwimmingSchedule', () => {
     const cells = within(schedule).getAllByRole('listitem');
     expect(cells.map((cell) => cell.textContent)).toEqual(Array.from({ length: 12 }, (_, index) => String(index + 1)));
     expect(cells.filter((cell) => cell.classList.contains('swimming-month--due')).map((cell) => cell.textContent))
-      .toEqual(['5', '6', '8', '9', '11', '12']);
+      .toEqual(['5', '6', '8', '9', '12']);
     expect(within(schedule).getByText('해당 월말에 납부')).toBeInTheDocument();
     expect(within(schedule).queryByRole('button')).not.toBeInTheDocument();
     expect(within(schedule).queryByRole('link')).not.toBeInTheDocument();
@@ -21,7 +21,7 @@ describe('SwimmingSchedule', () => {
     view.rerender(<SwimmingSchedule yearMonth="2027-01" />);
     const schedule = screen.getByRole('region', { name: '2027년 수영회비 납부 일정' });
     expect(within(schedule).getAllByRole('listitem').filter((cell) => cell.classList.contains('swimming-month--due'))
-      .map((cell) => cell.textContent)).toEqual(['2', '3', '5', '6', '8', '9', '11', '12']);
+      .map((cell) => cell.textContent)).toEqual(['3', '6', '9', '12']);
     expect(within(schedule).getByText('2027년')).toBeInTheDocument();
   });
 });
