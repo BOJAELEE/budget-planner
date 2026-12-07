@@ -31,16 +31,13 @@ export function CardPaymentFunding({
     : plan.extraEmergencyNeeded;
   const fixedCostGap = incomeSum !== undefined && fixedTotal !== undefined ? incomeSum - fixedTotal : undefined;
   const excludedSources = [
-    { key: 'reserve', label: '월급 여유 자금', limit: '월급통장 정산 후 여유 자금(완충 자금)', amount: plan.reserveUsed },
     { key: 'monthly', label: '월간 비상금', limit: '월간 비상금(26일 자동이체)', amount: plan.monthlyEmergencyUsed },
   ];
   const note = plan.extraEmergencyNeeded > 0
-    ? `월급 여유 자금(15만 원)·월간 비상금(50만 원, 26일 자동이체) 외에 ${formatKRW(plan.extraEmergencyNeeded)}을 추가로 옮겨야 합니다.`
+    ? `월간 비상금(50만 원, 26일 자동이체) 외에 ${formatKRW(plan.extraEmergencyNeeded)}을 추가로 옮겨야 합니다.`
     : plan.monthlyEmergencyUsed > 0
-      ? `월급 여유 자금(${formatKRW(plan.reserveUsed)})과 월간 비상금(${formatKRW(plan.monthlyEmergencyUsed)}, 26일 자동이체)으로 충당되어 추가로 옮길 금액이 없습니다.`
-      : plan.reserveUsed > 0
-        ? `월급통장에 남은 월급 여유 자금(${formatKRW(plan.reserveUsed)})으로 충당되어 추가로 옮길 금액이 없습니다.`
-        : '현재 수입으로 결제할 수 있어 추가로 옮길 금액이 없습니다.';
+      ? `월간 비상금(${formatKRW(plan.monthlyEmergencyUsed)}, 26일 자동이체)으로 충당되어 추가로 옮길 금액이 없습니다.`
+      : '현재 수입으로 결제할 수 있어 추가로 옮길 금액이 없습니다.';
 
   return (
     <section className="payment-funding" aria-label="카드결제 이체금">
@@ -67,7 +64,7 @@ export function CardPaymentFunding({
               ))}
             </div>
           )}
-          <span className="payment-funding-badge">월급 여유 자금·월간 비상금 제외</span>
+          <span className="payment-funding-badge">월간 비상금 제외</span>
         </div>
       </header>
       <div className="payment-funding-route" aria-label="이체 방향">
@@ -87,8 +84,8 @@ export function CardPaymentFunding({
         <div className="payment-funding-transfer-heading" aria-hidden="true">비상금통장에서 직접 옮길 금액</div>
         <div className={`payment-funding-source payment-funding-source--extra ${extraSpendingExcess === 0 ? 'payment-funding-source--unused' : ''}`}>
           <dt>
-            <span className="payment-funding-step" aria-hidden="true">3</span>
-            <span>추가 지출<small>월급 여유 자금·월간 비상금 초과분</small></span>
+            <span className="payment-funding-step" aria-hidden="true">2</span>
+            <span>추가 지출<small>월간 비상금 초과분</small></span>
           </dt>
           <dd>{formatKRW(extraSpendingExcess)}</dd>
         </div>
@@ -98,7 +95,7 @@ export function CardPaymentFunding({
             aria-label="수입·고정비 차액"
           >
             <dt>
-              <span className="payment-funding-step" aria-hidden="true">4</span>
+              <span className="payment-funding-step" aria-hidden="true">3</span>
               <span>
                 수입·고정비 차액
                 <small>
@@ -138,7 +135,7 @@ export function CardPaymentFunding({
       <div className="payment-funding-total">
         <span>
           옮길 금액 합계
-          <small>{fixedCostGap !== undefined ? '추가 지출·수입·고정비 차액 반영 (65만 원 제외)' : '추가 지출 (월급 여유 자금·월간 비상금 제외)'}</small>
+          <small>{fixedCostGap !== undefined ? '추가 지출·수입·고정비 차액 반영 (50만 원 제외)' : '추가 지출 (월간 비상금 제외)'}</small>
         </span>
         <strong>{formatKRW(plan.totalNeeded)}</strong>
       </div>

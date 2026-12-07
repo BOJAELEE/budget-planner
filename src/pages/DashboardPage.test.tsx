@@ -74,23 +74,24 @@ describe('DashboardPage', () => {
     const topPanel = await screen.findByRole('region', { name: '예상 카드값 기준 대시보드' });
     expect(within(topPanel).queryByRole('group', { name: '대시보드 기준' })).not.toBeInTheDocument();
     const headline = screen.getByRole('region', { name: '월별 자금 핵심 요약' });
-    expect(within(headline).getByText('예비자금').nextElementSibling).toHaveTextContent('650,000');
+    expect(within(headline).getByText('예비자금').nextElementSibling).toHaveTextContent('500,000');
     expect(within(headline).getByText('사용금액').nextElementSibling).toHaveTextContent('727,060');
-    expect(within(headline).getByText('초과금액').nextElementSibling).toHaveTextContent('-77,060');
+    expect(within(headline).getByText('초과금액').nextElementSibling).toHaveTextContent('-227,060');
 
     const paymentFunding = screen.getByRole('region', { name: '카드결제 이체금' });
     const cardTable = screen.getByRole('table', { name: '카드별 예산' });
     expect(cardTable.compareDocumentPosition(paymentFunding) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByRole('main').lastElementChild).toBe(paymentFunding);
     expect(within(paymentFunding).getByRole('button', { name: '실제' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(paymentFunding).queryByText('월급 여유 자금')).not.toBeInTheDocument();
     expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩0');
-    expect(within(paymentFunding).getByText('월간 비상금').closest('dt')?.nextElementSibling).toHaveTextContent('₩291,268');
-    expect(within(paymentFunding).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩0');
+    expect(within(paymentFunding).getByText('월간 비상금').closest('dt')?.nextElementSibling).toHaveTextContent('₩441,268');
+    expect(within(paymentFunding).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩10,772');
 
     await user.click(within(paymentFunding).getByRole('button', { name: '예상' }));
-    expect(within(paymentFunding).getByText('월급 여유 자금').closest('dt')?.nextElementSibling).toHaveTextContent('₩150,000');
-    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩7,556');
-    expect(within(paymentFunding).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩77,060');
+    expect(within(paymentFunding).queryByText('월급 여유 자금')).not.toBeInTheDocument();
+    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩157,556');
+    expect(within(paymentFunding).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩227,060');
     expect(await exportData(repo)).toBe(originalData);
   });
 
@@ -169,7 +170,7 @@ describe('DashboardPage', () => {
     const tableBefore = screen.getByRole('table', { name: '카드별 예산' }).textContent;
     const quickStrip = screen.getByRole('region', { name: '수영회비 및 월간 비상금 요약' });
     const memo = await screen.findByRole('region', { name: `${formatKRW(0).replace('₩0', '')}${defaultBudgetYearMonth().slice(0, 4)}년 ${Number(defaultBudgetYearMonth().slice(5))}월 메모` });
-    expect(memo).toHaveTextContent('이번 달 확인사항');
+    await waitFor(() => expect(memo).toHaveTextContent('이번 달 확인사항'));
     const select = screen.getByRole('combobox', { name: '기준월' });
     const headline = screen.getByRole('region', { name: '월별 자금 핵심 요약' });
     const overview = screen.getByRole('region', { name: '예상 카드값 기준 현황' });
@@ -210,11 +211,11 @@ describe('DashboardPage', () => {
     const expectedSummary = within(expectedPanel).getByRole('region', { name: '예상 카드값 기준 요약' });
     expect(within(expectedSummary).getByText('총필요 예산').nextElementSibling).toHaveTextContent(formatKRW(1040000 + savings));
     expect(within(expectedSummary).getByText('부족금액').nextElementSibling).toHaveTextContent(formatKRW(shortage + 10000));
-    expect(within(expectedSummary).getByText('잔액/저축액').nextElementSibling).toHaveTextContent(formatKRW(effectiveBase + 650000 - (1040000 + savings)));
+    expect(within(expectedSummary).getByText('잔액/저축액').nextElementSibling).toHaveTextContent(formatKRW(effectiveBase + 500000 - (1040000 + savings)));
     expect(within(expectedSummary).getAllByText('잔액/저축액')).toHaveLength(1);
-    expect(within(expectedSummary).getByText('미충당 금액').nextElementSibling).toHaveTextContent(formatKRW(Math.max(1040000 + savings - effectiveBase - 650000, 0)));
+    expect(within(expectedSummary).getByText('미충당 금액').nextElementSibling).toHaveTextContent(formatKRW(Math.max(1040000 + savings - effectiveBase - 500000, 0)));
     const expectedOverview = within(expectedPanel).getByRole('region', { name: '예상 카드값 기준 현황' });
-    expect(within(expectedOverview).getByText(`사용 ${formatKRW(1040000 + savings)} / 가용 ${formatKRW(effectiveBase + 650000)}`)).toBeInTheDocument();
+    expect(within(expectedOverview).getByText(`사용 ${formatKRW(1040000 + savings)} / 가용 ${formatKRW(effectiveBase + 500000)}`)).toBeInTheDocument();
     expect(within(expectedOverview).getAllByRole('progressbar')).toHaveLength(2);
     expect(within(expectedOverview).getByText(`고정비 ${formatKRW(fixedTotal)}`)).toBeInTheDocument();
     expect(within(expectedOverview).getByText(`추가지출 ${formatKRW(50000)}`)).toBeInTheDocument();
@@ -226,10 +227,10 @@ describe('DashboardPage', () => {
 
     const paymentFunding = screen.getByRole('region', { name: '카드결제 이체금' });
     expect(within(paymentFunding).getByRole('button', { name: '실제' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent(formatKRW(Math.max(shortage - 650000, 0)));
+    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent(formatKRW(Math.max(shortage - 500000, 0)));
 
     await user.click(within(paymentFunding).getByRole('button', { name: '예상' }));
-    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent(formatKRW(Math.max(shortage + 10000 - 650000, 0)));
+    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent(formatKRW(Math.max(shortage + 10000 - 500000, 0)));
   });
 
   it('shows the combined dashboard summary cards on expected totals by default', async () => {
@@ -262,7 +263,7 @@ describe('DashboardPage', () => {
     const fixed = fixedCostsTotal(sourceFixedCosts);
     const total = fixed + 150000;
     const shortage = Math.max(total - income, 0);
-    const reserveRemaining = Math.min(income, fixed) - total + 150000 + 500000;
+    const reserveRemaining = Math.min(income, fixed) - total + 500000;
     expect(within(summary).getByText(formatKRW(total))).toBeInTheDocument();
     expect(within(summary).getByText(formatKRW(150000))).toBeInTheDocument();
     expect(within(summary).getByText(formatKRW(income))).toBeInTheDocument();
@@ -271,7 +272,7 @@ describe('DashboardPage', () => {
     const overview = within(expectedPanel).getByRole('region', { name: '예상 카드값 기준 현황' });
     expect(within(overview).queryByText('여유 자금')).not.toBeInTheDocument();
     expect(within(overview).queryByText('수입보다 고정비가 커서 여유 자금 구간은 0원입니다.')).not.toBeInTheDocument();
-    expect(within(overview).getByText('월급 여유 자금')).toBeInTheDocument();
+    expect(within(overview).queryByText('월급 여유 자금')).not.toBeInTheDocument();
     expect(within(overview).getByText('월간 비상금')).toBeInTheDocument();
     expect(within(overview).queryByText('15만 원')).not.toBeInTheDocument();
     expect(within(overview).queryByText('50만 원')).not.toBeInTheDocument();
@@ -307,7 +308,7 @@ describe('DashboardPage', () => {
     expect(within(expectedPanel).getByText('총필요 예산').nextElementSibling).toHaveTextContent(formatKRW(fixedCostsTotal(sourceFixedCosts)));
     await waitFor(() => expect(within(paymentFunding).getByRole('button', { name: '실제' })).toHaveAttribute('aria-pressed', 'true'));
     expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong'))
-      .toHaveTextContent(formatKRW(Math.max(actualTotal - income - 650000, 0)));
+      .toHaveTextContent(formatKRW(Math.max(actualTotal - income - 500000, 0)));
     expect(within(cardRow).getByRole('textbox', { name: `${card} 실제 카드값` })).toHaveValue('200,000');
   });
 
@@ -360,10 +361,10 @@ describe('DashboardPage', () => {
     expect(within(salarySection).queryByText(/기준 대비/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('월급 변동 반영')).not.toBeInTheDocument();
     const initialPaymentFunding = screen.getByRole('region', { name: '카드결제 이체금' });
-    const initialStep3 = within(initialPaymentFunding).getByText('추가 지출').closest('dt');
-    expect(initialStep3?.nextElementSibling).toHaveTextContent('₩77,060');
+    const initialStep2 = within(initialPaymentFunding).getByText('추가 지출').closest('dt');
+    expect(initialStep2?.nextElementSibling).toHaveTextContent('₩227,060');
     const initialGap = within(initialPaymentFunding).getByLabelText('수입·고정비 차액');
-    expect(initialStep3!.compareDocumentPosition(initialGap) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(initialStep2!.compareDocumentPosition(initialGap) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(initialGap).toHaveTextContent('+₩69,504');
     expect(initialGap).toHaveTextContent('수입 여유');
 
@@ -383,9 +384,9 @@ describe('DashboardPage', () => {
     expect(within(salarySection).getByText('기준 대비 -₩400,000')).toBeInTheDocument();
     expect(within(paymentFunding).getByLabelText('수입·고정비 차액')).toHaveTextContent('-₩330,496');
     expect(within(paymentFunding).getByLabelText('수입·고정비 차액')).toHaveTextContent('고정비 초과');
-    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩407,556');
+    expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩557,556');
     const moreImpact = within(paymentFunding).getByLabelText('월급 변동 반영');
-    expect(moreImpact).toHaveTextContent('기준 월급 대비 -₩400,000 · 기준 이체금 ₩7,556');
+    expect(moreImpact).toHaveTextContent('기준 월급 대비 -₩400,000 · 기준 이체금 ₩157,556');
     expect(moreImpact).toHaveTextContent('+₩400,000');
     expect(moreImpact).toHaveTextContent('더 옮김');
     expect(setFixedIncomeSpy).toHaveBeenCalledWith(budgetMonth, template.id, 5_000_000);
@@ -402,8 +403,8 @@ describe('DashboardPage', () => {
     expect(within(paymentFunding).getByLabelText('수입·고정비 차액')).toHaveTextContent('수입 여유');
     expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩0');
     const lessImpact = within(paymentFunding).getByLabelText('월급 변동 반영');
-    expect(lessImpact).toHaveTextContent('기준 월급 대비 +₩600,000 · 기준 이체금 ₩7,556');
-    expect(lessImpact).toHaveTextContent('-₩7,556');
+    expect(lessImpact).toHaveTextContent('기준 월급 대비 +₩600,000 · 기준 이체금 ₩157,556');
+    expect(lessImpact).toHaveTextContent('-₩157,556');
     expect(lessImpact).toHaveTextContent('덜 옮김');
     expect((await repo.listIncomes(budgetMonth)).find((item) => item.name === '월급')?.amount).toBe(6_000_000);
     expect(await repo.listActuals(billingMonth)).toEqual([]);
@@ -424,11 +425,11 @@ describe('DashboardPage', () => {
     const overview = screen.getByRole('region', { name: '예상 카드값 기준 현황' });
     const paymentFunding = screen.getByRole('region', { name: '카드결제 이체금' });
 
-    expect(within(headline).getByText('예비자금').nextElementSibling).toHaveTextContent('650,000');
+    expect(within(headline).getByText('예비자금').nextElementSibling).toHaveTextContent('500,000');
     expect(within(headline).getByText('사용금액').nextElementSibling).toHaveTextContent('300,000');
-    expect(within(headline).getByText('잔액').nextElementSibling).toHaveTextContent('350,000');
-    expect(within(overview).getByText('₩150,000 / ₩150,000')).toBeInTheDocument();
-    expect(within(overview).getByText('₩150,000 / ₩500,000')).toBeInTheDocument();
+    expect(within(headline).getByText('잔액').nextElementSibling).toHaveTextContent('200,000');
+    expect(within(overview).queryByText('월급 여유 자금')).not.toBeInTheDocument();
+    expect(within(overview).getByText('₩300,000 / ₩500,000')).toBeInTheDocument();
     expect(within(paymentFunding).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩0');
     expect(within(paymentFunding).getByLabelText('수입·고정비 차액')).toHaveTextContent('-₩100,000');
     expect(within(paymentFunding).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩0');
@@ -439,10 +440,10 @@ describe('DashboardPage', () => {
     const headline2 = await screen.findByRole('region', { name: '월별 자금 핵심 요약' });
     const paymentFunding2 = screen.getByRole('region', { name: '카드결제 이체금' });
     expect(within(headline2).getByText('사용금액').nextElementSibling).toHaveTextContent('700,000');
-    expect(within(headline2).getByText('초과금액').nextElementSibling).toHaveTextContent('-50,000');
-    expect(within(paymentFunding2).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩0');
+    expect(within(headline2).getByText('초과금액').nextElementSibling).toHaveTextContent('-200,000');
+    expect(within(paymentFunding2).getByText('추가 지출').closest('dt')?.nextElementSibling).toHaveTextContent('₩100,000');
     expect(within(paymentFunding2).getByLabelText('수입·고정비 차액')).toHaveTextContent('-₩100,000');
-    expect(within(paymentFunding2).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩50,000');
+    expect(within(paymentFunding2).getByText('옮길 금액 합계').closest('div')?.querySelector('strong')).toHaveTextContent('₩200,000');
   });
 
   it('switches to next month on left swipe and previous month on right swipe without split view', async () => {
@@ -511,6 +512,7 @@ describe('DashboardPage', () => {
   });
 
   it('tracks dedicated monthly emergency reserve balance, anchors funded month, and warns on uncovered months', async () => {
+    vi.spyOn(billing, 'defaultBudgetYearMonth').mockReturnValue('2026-11');
     const dateSpy = vi.spyOn(billing, 'dateInKorea').mockReturnValue('2026-11-24');
     const user = userEvent.setup();
     const repo = createSeededMemoryRepository();

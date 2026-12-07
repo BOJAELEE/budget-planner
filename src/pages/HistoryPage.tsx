@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRepository } from '../data/RepositoryContext';
 import {
-  MONTHLY_EMERGENCY_AMOUNT, MONTHLY_FLEXIBLE_BASE,
+  MONTHLY_EMERGENCY_AMOUNT,
   extraSpendingTotal, fixedCostsTotal, incomeTotal,
 } from '../lib/calc';
 import { BackupButton } from '../components/BackupButton';
@@ -43,7 +43,7 @@ export default function HistoryPage() {
           const fixedSum = fixedCostsTotal(fixedCosts.filter((item) => item.yearMonth === yearMonth));
           const incomeSum = incomeTotal(incomes.filter((item) => item.yearMonth === yearMonth));
           const totalBudget = fixedSum + extraSum;
-          const reserveBalance = Math.min(incomeSum, fixedSum) + MONTHLY_FLEXIBLE_BASE + MONTHLY_EMERGENCY_AMOUNT - totalBudget;
+          const reserveBalance = Math.min(incomeSum, fixedSum) + MONTHLY_EMERGENCY_AMOUNT - totalBudget;
           return { yearMonth, totalBudget, extraSpending: extraSum, incomeSum, reserveBalance };
         });
       setRows(result);

@@ -1,4 +1,4 @@
-import { MONTHLY_EMERGENCY_AMOUNT, MONTHLY_FLEXIBLE_BASE, displayPercentage } from '../lib/calc';
+import { MONTHLY_EMERGENCY_AMOUNT, displayPercentage } from '../lib/calc';
 import { dashboardGraphAmounts } from '../lib/dashboardGraph';
 import { formatKRW } from '../lib/format';
 
@@ -6,10 +6,9 @@ export function BalanceUsage({ graph }: {
   graph: ReturnType<typeof dashboardGraphAmounts>;
 }) {
   const sources = [
-    { key: 'base', label: '월급 여유 자금', capacity: MONTHLY_FLEXIBLE_BASE, used: graph.flexibleBaseUsed },
     { key: 'emergency', label: '월간 비상금', capacity: MONTHLY_EMERGENCY_AMOUNT, used: graph.emergencyUsed },
   ] as const;
-  const capacityTotal = MONTHLY_FLEXIBLE_BASE + MONTHLY_EMERGENCY_AMOUNT;
+  const capacityTotal = MONTHLY_EMERGENCY_AMOUNT;
   const usedTotal = sources.reduce((sum, source) => sum + source.used, 0);
   const percentage = Math.round(displayPercentage(usedTotal, capacityTotal));
 

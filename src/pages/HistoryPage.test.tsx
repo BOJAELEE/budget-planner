@@ -23,4 +23,20 @@ describe('HistoryPage', () => {
     expect(august.compareDocumentPosition(july) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByText('예산 ₩150,000 · 추가지출 ₩50,000')).toBeInTheDocument();
   });
+
+  it('computes monthly reserve balance using the 500,000 won monthly emergency reserve without a 150,000 won base', async () => {
+    const repo = new MemoryRepository();
+    await repo.addFixedCost({
+      yearMonth: '2026-07', paymentMethod: '현금이체', category: '생활비',
+      name: '생활비', amount: 1_000_000, variability: '고정', active: true, sortOrder: 0,
+    });
+    await repo.addIncome({
+      yearMonth: '2026-07', type: '고정수입', name: '월급', amount: 1_200_000, active: true,
+    });
+    await repo.addExtraSpending({ card: '현대카드', name: '추가지출', amount: 550_000, spentOn: '2026-07-05' });
+
+    render(<RepositoryProvider repo={repo}><HistoryPage /></RepositoryProvider>);
+
+    expect(await screen.findByText('-₩50,000 초과')).toBeInTheDocument();
+  });
 });

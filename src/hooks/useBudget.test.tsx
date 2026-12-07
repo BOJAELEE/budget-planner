@@ -53,7 +53,7 @@ describe('useBudget', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.derived.balanceProjection.startingBalances['월급통장']).toBe(300000);
-    expect(result.current.derived.uncoveredAmount).toBe(50_000);
+    expect(result.current.derived.uncoveredAmount).toBe(200_000);
     expect((await repo.listMonthlyAccountBalances()).find((item) => item.yearMonth === '2026-07' && item.accountName === '월급통장' && item.isManual)?.openingAmount).toBe(300000);
     expect((await repo.listMonthlyAccountBalances()).some((item) => !item.isManual)).toBe(false);
   });

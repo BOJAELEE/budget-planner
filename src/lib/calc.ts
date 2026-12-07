@@ -42,9 +42,9 @@ export function fixedCostsTotal(fixedCosts: FixedCost[]): number {
   return activeAmount(fixedCosts);
 }
 
-export const MONTHLY_FLEXIBLE_BASE = 150_000;
+export const MONTHLY_FLEXIBLE_BASE = 0;
 
-/** Available monthly reserve (150,000 won), deducting only fixed-cost excess when income < fixed costs. */
+/** Available monthly reserve (0 won), deducting only fixed-cost excess when income < fixed costs. */
 export function flexibleFunds(incomeAmount: number, fixedCostAmount: number): number {
   return Math.min(incomeAmount - fixedCostAmount, 0) + MONTHLY_FLEXIBLE_BASE;
 }

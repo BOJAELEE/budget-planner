@@ -1,9 +1,9 @@
 import { MONTHLY_EMERGENCY_AMOUNT, MONTHLY_FLEXIBLE_BASE } from './calc';
 
 /**
- * Income margin and the 150,000 won reserve remain in the salary (card-payment) account
- * after cash transfers, and the 500,000 won monthly emergency allowance is auto-transferred on the 26th.
- * Therefore, only the extra shortfall beyond both allowances needs to be manually transferred.
+ * Income margin remains in the salary (card-payment) account after cash transfers,
+ * and the 500,000 won monthly emergency allowance is auto-transferred on the 26th.
+ * Therefore, only the extra shortfall beyond the monthly emergency allowance needs to be manually transferred.
  */
 export function cardPaymentPlan(shortageAmount: number) {
   const totalShortage = Math.max(shortageAmount, 0);
@@ -30,7 +30,7 @@ export function cardPaymentSalaryImpact(
   };
 }
 
-/** Additional spending (beyond fixed costs) that exceeds the combined 650,000 won monthly allowance. */
+/** Additional spending (beyond fixed costs) that exceeds the 500,000 won monthly emergency allowance. */
 export function extraSpendingBeyondAllowance(additionalSpending: number): number {
   return Math.max(additionalSpending - MONTHLY_FLEXIBLE_BASE - MONTHLY_EMERGENCY_AMOUNT, 0);
 }
